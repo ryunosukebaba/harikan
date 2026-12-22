@@ -250,6 +250,8 @@ mark{background:#ffe08a;color:inherit;border-radius:3px;padding:0 1px}
 .dtp .tm{display:flex;gap:8px;align-items:center;margin:12px 0 4px;font-size:16px}.dtp .tm select{flex:1;font-size:17px}
 .dtp .qt{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}.dtp .qt button{min-height:38px;border-radius:19px;font-size:14px;padding:0 12px}
 .dtp .pv{font-size:17px;font-weight:700;margin:10px 0 0;color:var(--ember)}
+.ovbox .ovimg{display:block;width:100%;height:auto;border-radius:10px;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;pointer-events:auto}
+.ovsave{margin:8px 4px 2px;font-size:15px;text-align:center;background:var(--emberbg);border-radius:10px;padding:8px}.ovsave b{color:var(--ember)}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:4px 6px calc(6px + env(safe-area-inset-bottom));z-index:6}
 .navtabs{display:grid;grid-template-columns:repeat(5,1fr)}
 .navtop{display:flex;align-items:center;gap:8px;padding:0 2px 4px;border-bottom:1px solid var(--line);margin-bottom:4px}
@@ -1067,12 +1069,22 @@ const stApi={
   tap(p){const e=ev(),hit=pick(e,p,views.st.k,'seat');if(hit)onSeat(hit.id);else if(sel){sel=null;render()}}
 };
 let seatEdit=false;
+/* Androidの Chrome はボタンで保存できないので、席タブに最初から「長押しで保存できる画像」を出す */
+const IS_ANDROID=/Android/i.test(navigator.userAgent),IN_CLAUDE=!!(window.claude&&window.claude.use);
+let ovImg={key:'',url:'',busy:null};
+const ovImgHTML=()=>`<button class="primary" data-act="ovSave" style="width:100%;min-height:52px;font-size:17px;margin-bottom:6px">📥 この席表を画像で保存</button><p class="sub" id="ovmsg" style="margin:0 2px 8px;font-size:13px">ボタンで保存できないときは、下の画像を長押し →「画像をダウンロード」</p><img src="${ovImg.url}" alt="席表の画像（長押しで保存）" class="ovimg">`;
+function makeOvImg(key){clearTimeout(ovImg.t);ovImg.t=setTimeout(async()=>{if(ovImg.key===key&&ovImg.url)return;try{const blob=await makeImage();const url=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(blob)});ovImg={key,url,blob};if(tab==='seats'&&!seatEdit&&$('#stview')&&!$('#stview .nolay'))$('#stview').innerHTML=ovImgHTML()}catch(_){}} ,250)}
 function renderOv(){const e=ev(),box=$('#stview');if(!box)return;
   $('#v-seats .ovbtns').style.display=e.items.length?'':'none';
+  /* claude.ai の中のAndroidは「共有」を開いても保存しかできないので、席タブの保存ボタン1つにまとめる（GitHub Pages では共有が使えるので残す） */
+  const shb=$('#v-seats .ovbtns [data-act=img]');if(shb)shb.style.display=IS_ANDROID&&IN_CLAUDE?'none':'';
   if(!e.items.length){box.innerHTML=`<div class="nolay"><img src="hr/3.png" width="84" height="84" alt=""><b>まずは、お店の席の形を作ろう！</b><p>近い形をタップするだけで置けるよ。あとで自由に直せます</p>
     <div class="tplpick">${Object.entries(TPLNAME).filter(([k])=>k).map(([k,l])=>`<button type="button" data-act="tplApply" data-k="${k}">${esc(l)}</button>`).join('')}</div>
     <button type="button" class="primary" data-tab="layout" style="width:100%;margin-top:10px">✎ 自分で図面を作る</button></div>`;$('#stlist').innerHTML='';return}
+  const ovKey=JSON.stringify([e.id,e.title,e.date,e.shop&&e.shop.name,e.items,liveSeats(e),e.members.map(m=>[m.id,m.name,m.status,m.sex])]);
+  if(IS_ANDROID&&ovImg.key===ovKey&&ovImg.url){box.innerHTML=ovImgHTML();}else{
   const bb=bboxAll(e.items),pad=24;box.innerHTML=`<svg viewBox="${r1(bb.l-pad)} ${r1(bb.t-pad)} ${r1(bb.r-bb.l+pad*2)} ${r1(bb.b-bb.t+pad*2)}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="いまの席">${planSVG(e,'seat')}</svg>`;
+  if(IS_ANDROID)makeOvImg(ovKey);}
   const ls=liveSeats(e),seated=new Set(Object.values(ls)),un=e.members.filter(m=>m.status==='go'&&!seated.has(m.id)).map(m=>m.name);
   $('#stlist').innerHTML=(un.length?`<div class="un">まだ席がない：${esc(un.join('、'))}</div>`:'');
 }
@@ -1294,6 +1306,15 @@ let DL=null,DLready=false;(async()=>{try{const C=window.claude;if(C&&C.use)DL=aw
 const canShareImg=n=>{try{return !!(navigator.canShare&&navigator.canShare({files:[new File([new Blob(['x'],{type:'image/png'})],n,{type:'image/png'})]}))}catch(_){return false}};
 const canCopyImg=()=>!!(navigator.clipboard&&window.ClipboardItem);
 const DLERR={declined:'保存をやめました',rate_limited:'少し待ってから、もう一度押してください',host_unavailable:'このアプリの中では保存できません。Chromeなどのブラウザで開くか、「画像をコピー」を使ってください',unavailable:'この画面では保存が使えません',too_large:'画像が大きすぎて保存できません'};
+const imgName=()=>{const d=(ev().date||'').replace(/-/g,'').slice(4,8);return`harikan_seki_${d||'seat'}.png`};
+async function saveBlob(blob,msg){
+  if(!DLready){msg('準備中です。1秒ほど待ってからもう一度押してください');return}
+  if(!DL){if(!IN_CLAUDE){/* GitHub Pages など、ふつうのWebページでは普通にダウンロードできる */const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=imgName();document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);msg('保存しました（ダウンロードフォルダか写真アプリを見てください）');return}
+    msg('この画面では保存ボタンが使えません。画像を長押しして保存してください');return}
+  let p;try{p=DL.save({filename:imgName(),data:blob})}catch(err){msg(`保存できませんでした（${(err&&(err.code||err.name))||'不明'}）`);return}
+  msg('保存の確認が出たら「保存」を押してください…');
+  p.then(r=>msg(r&&r.status==='delivered'?'渡しました':'保存しました（ダウンロードフォルダか写真アプリを見てください。「ダウンロードできません」と出たら、画像の長押しで保存してください）'),err=>{const c=err&&(err.code||err.name)||'不明';msg((DLERR[c]||'保存できませんでした')+`（コード：${c}）`)});
+}
 async function showImage(){
   if(!seatKeys(ev()).length){ask('先に「席」→「図面を編集」で席を作ってください','わかった');return}
   modal('<p>画像を作っています…</p>');
@@ -1301,23 +1322,18 @@ async function showImage(){
   /* 画面の画像は data: 形式にする（Androidの Chrome は blob: 形式の画像を長押しで保存できないため） */
   const url=await new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result);r.readAsDataURL(imgBlob)});
   const android=/Android/i.test(navigator.userAgent);
-  const name=('席表_'+(ev().title||'ごはん会')).replace(/[\\/:*?"<>|]/g,'')+'.png';
+  const name=imgName();
   modal(`<img src="${url}" alt="席表の画像" style="-webkit-touch-callout:default">${android?'<p class="lpnote">上の画像を<b>長押し</b> →「<b>画像をダウンロード</b>」で保存できます</p><p class="sub" id="dlmsg" style="margin:0">保存した画像は、インスタのDMやLINEで写真として送れます。</p>':'<p class="sub" id="dlmsg">名簿のメモや会費は写りません。</p>'}
     ${canShareImg(name)?'<button class="share" id="mshare" style="width:100%;min-height:52px;font-size:17px;margin-top:4px">📤 LINEなどで共有</button>':''}
-    <div class="btns"><button id="mclose"${android?' style="min-width:120px"':''}>閉じる</button>${!android&&canCopyImg()?'<button class="share line" id="mcopy">画像をコピー</button>':''}${android?'':'<button class="share line" id="msave">画像を保存</button>'}</div>`);
+    <div class="btns"><button id="mclose"${android?' style="min-width:120px"':''}>閉じる</button>${!android&&canCopyImg()?'<button class="share line" id="mcopy">画像をコピー</button>':''}<button class="share line" id="msave">画像を保存</button></div>`);
   if($('#mshare'))$('#mshare').onclick=async()=>{try{await navigator.share({files:[new File([imgBlob],name,{type:'image/png'})],title:'席表'});msg('共有しました！')}catch(err){if(err&&err.name==='AbortError')return;msg('この画面では共有が使えませんでした。'+(android?'画像を長押しして保存してください':'「画像を保存」か「画像をコピー」を使ってください'))}};
   const msg=t=>$('#dlmsg').textContent=t;
   $('#mclose').onclick=closeModal;
   if($('#mcopy'))$('#mcopy').onclick=()=>{
     /* 押した瞬間に書き込む（Androidでも動くように Promise を渡す） */
     try{navigator.clipboard.write([new ClipboardItem({'image/png':Promise.resolve(imgBlob)})]).then(()=>(msg('コピーしました。インスタのDMやLINEの入力欄を長押しして「貼り付け」してください'),hrPop()),err=>msg(`コピーできませんでした（${(err&&err.name)||'不明'}）。「画像を保存」を使ってください`))}catch(err){msg(`コピーできませんでした（${(err&&err.name)||'不明'}）`)}};
-  if($('#msave'))$('#msave').onclick=()=>{
-    if(!DLready){msg('準備中です。1秒ほど待ってからもう一度押してください');return}
-    if(!DL){msg(canCopyImg()?'この画面では保存が使えません。「画像をコピー」を使ってください':'この画面では保存が使えません');return}
-    let p;try{p=DL.save({filename:name,data:imgBlob})}catch(err){msg(`保存できませんでした（${(err&&(err.code||err.name))||'不明'}）`);return}
-    msg('保存の確認が出たら「保存」を押してください…');
-    p.then(r=>msg(r&&r.status==='delivered'?'渡しました':(android?'保存の操作をしました。「ダウンロードできません」と出た場合は、画像を長押し →「画像をダウンロード」で保存してください':'保存しました（ダウンロードフォルダを確認してください）')),err=>{const c=err&&(err.code||err.name)||'不明';msg((DLERR[c]||'保存できませんでした')+`（コード：${c}）`)});
-  };
+  if($('#msave'))$('#msave').onclick=()=>saveBlob(imgBlob,msg);
+
 }
 /* ---------- DM ---------- */
 function mapLink(s){if(s.address)return'https://maps.google.com/?q='+encodeURIComponent(s.address.trim());return''}
@@ -1862,6 +1878,7 @@ async function act(t){
     case'regulars':showRegulars();break;
     case'payMemo':showPayMemo(id);break;
     case'pickDate':pickDate(e.date,v=>{if(v===e.date)return;e.date=v;commit();toast(v?`日時を ${fmtDate(v)} にしました`:'日時を未定にしました')});break;
+    case'ovSave':{const m=t=>{const el=$('#ovmsg');if(el)el.textContent=t};if(ovImg.blob)saveBlob(ovImg.blob,m);else{m('画像を作っています…');makeImage().then(b=>saveBlob(b,m))}break}
     case'export':showExport();break;
     case'todoTog':{S.opt.todoOpen=!S.opt.todoOpen;commit(false,false);break}
     case'editM':showEditMember(id);break;
