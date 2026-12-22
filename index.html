@@ -499,6 +499,9 @@ body.ed-mode .donebar{display:none}.donetop{flex:none;min-height:46px;padding:0 
 #tip .tr2{display:flex;align-items:center;gap:10px;margin-top:8px;justify-content:flex-end}
 #tip{pointer-events:none}#tip button{pointer-events:auto;min-height:32px;padding:0 16px;font-size:13px;border:0;border-radius:999px;background:#fff;color:#1e2a4a;font-weight:700}#tip button.sk{background:transparent;color:#a9b8ff;font-weight:400;padding:0 4px}
 .tipglow{outline:2px solid #fff!important;outline-offset:2px;box-shadow:0 0 0 6px #2d3f73,0 0 22px 8px rgba(45,63,115,.45)!important;border-radius:12px;animation:tipg 1.6s ease-in-out infinite;position:relative;z-index:2}@keyframes tipg{50%{box-shadow:0 0 0 6px #2d3f73,0 0 30px 14px rgba(45,63,115,.25)}}
+
+/* はりますのヒント：クリーム＋オレンジ枠 */
+#tip{background:#fffaf0;color:#2a1d16;border:2.5px solid #e0552b;box-shadow:0 12px 32px rgba(0,0,0,.4)}#tip .hd{color:#d63a17}#tip .ar{background:#fffaf0;border:2.5px solid #e0552b}#tip.up .ar{border-top:0;border-left:0}#tip.dn .ar{border-bottom:0;border-right:0}#tip button{background:#d63a17;color:#fff}#tip button.sk{background:transparent;color:#9a6a50}
 </style>
 </head>
 <body>
@@ -1423,8 +1426,6 @@ function showSetup(){
    <p class="sub" style="margin:0">割り勘の傾斜（上の人ほど多め）の順番に使います。あとから設定（⚙）で変えられます</p>
    <div class="yk">${Object.entries(YK).map(([k,v])=>`<button type="button" data-yk="${k}"><b>${v[0]}</b><small>${{join:'会社の仲間なら。例：2015',grad:'学校の仲間なら。例：2014',birth:'友達どうしなら。例：1992',age:'その場の年齢で。例：34（毎年変わります）'}[k]}</small></button>`).join('')}</div>
    </div>`);
-  {const bx=$('#mbox .setup');bx.insertAdjacentHTML('afterbegin','<div class="sharebox guest" style="margin-bottom:12px"><p style="margin:0 0 6px"><b>LINEで精算の招待が来た人</b><br><span class="sub">招待のリンクをタップすれば自動で開きます。開けないときは、メッセージを長押しで「コピー」してから押してね</span></p><button type="button" id="su-join" class="xsend">📋 コピーした招待で参加</button></div>')}
-  $('#su-join').onclick=()=>{if(!S.opt.yk){S.opt.yk='join'}closeModal();applyOpt();quickJoin()};
   $('#mbox').querySelectorAll('[data-yk]').forEach(b=>b.onclick=()=>{S.opt.yk=b.dataset.yk;S.opt.ykSet=1;closeModal();applyOpt();commit();toast(`「${YL()}」で並べます`);setTimeout(showNewEvent,250)});
 }
 const DMB_DEFAULT={head:'詳細だよ〜！',foot:'遅れそうなときはこのDMに連絡してね！',items:[['締切','【出欠】',1],['日時','【日時】',1],['店名','【お店】',1],['住所','【住所】',1],['地図','【地図】',1],['食べログ','【食べログ】',0],['メモ','【メモ】',1],['席','【席】',1]]};
@@ -1727,7 +1728,7 @@ function showNewEvent(){
   const others=S.events.filter(x=>x.items.length);
   const tplBtns=Object.entries(TPLNAME).map(([k,l])=>`<button type="button" data-tpl="${k}"${k===''?' class="on"':''}>${k===''?'あとで決める':esc(l)}</button>`).join('')
     +others.slice(-3).reverse().map(x=>`<button type="button" data-tpl="copy:${esc(x.id)}">前回と同じ<small>${esc(x.title)}${x.shop.name?'・'+esc(x.shop.name):''}</small></button>`).join('');
-  modal(`<h2>日を追加</h2><div class="nfkind" id="nf-kindseg"><button type="button" data-v="" class="on">🍻 ごはん会</button><button type="button" data-v="split">💴 精算だけ<small>旅行・共同購入など</small></button></div><button type="button" class="linkb" id="nf-join" style="margin:-4px 0 8px">📋 精算の招待をコピーした人はこちら</button><input type="hidden" id="nf-kind" value=""><p class="sub nf-lead">①〜③を入れて「追加する」を押すだけ。<br>あとから全部変えられます</p><form id="nf">
+  modal(`<h2>日を追加</h2><div class="nfkind" id="nf-kindseg"><button type="button" data-v="" class="on">🍻 ごはん会</button><button type="button" data-v="split">💴 精算だけ<small>旅行・共同購入など</small></button></div><input type="hidden" id="nf-kind" value=""><p class="sub nf-lead">①〜③を入れて「追加する」を押すだけ。<br>あとから全部変えられます</p><form id="nf">
     <section class="nfsec"><h3><i>1</i>いつ・どこで？</h3>
     <label>日の名前 <em>必須</em><input id="nf-title" placeholder="例：同期会" required></label>
     <label>1次会の日時<input type="hidden" id="nf-date"><button type="button" class="dtbtn empty" id="nf-dbtn">日時を選ぶ（未定でもOK）</button></label>
@@ -1743,7 +1744,6 @@ function showNewEvent(){
     <section class="nfsec"><h3><i>3</i>お店の席の形は？<small>あとで変えられる</small></h3><div class="tplpick" id="nf-tplpick">${tplBtns}</div><input type="hidden" id="nf-tpl" value=""></section>
     <p class="sub" style="font-size:12px;margin:2px 0 0">2次会は、追加したあとに上の「＋ 次会」で足せます</p>
     <div class="btns"><button type="button" id="mclose">やめる</button><button class="primary" id="nf-ok">追加する</button></div></form>`);
-  $('#nf-join').onclick=()=>{closeModal();quickJoin()};
   $('#nf-kindseg').onclick=x=>{const b=x.target.closest('button');if(!b)return;const sp=b.dataset.v==='split';$('#nf-kind').value=b.dataset.v;$('#nf-kindseg').querySelectorAll('button').forEach(y=>y.classList.toggle('on',y===b));$('#nf').classList.toggle('nfsplit',sp);
     $('#nf-title').placeholder=sp?'例：沖縄旅行・プレゼント代':'例：同期会';{const lb=$('#nf-dbtn').closest('label');if(lb&&lb.firstChild&&lb.firstChild.nodeType===3)lb.firstChild.textContent=sp?'日付':'1次会の日時'}$('.nf-lead').innerHTML=sp?'名前と、いっしょに精算する人を入れるだけ。<br>立て替えたものは、あとで「精算」で入れます':'①〜③を入れて「追加する」を押すだけ。<br>あとから全部変えられます'};
   $('#nf-tplpick').onclick=x=>{const b=x.target.closest('[data-tpl]');if(!b)return;$('#nf-tpl').value=b.dataset.tpl;$('#nf-tplpick').querySelectorAll('button').forEach(y=>y.classList.toggle('on',y===b))};
