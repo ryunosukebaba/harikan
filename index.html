@@ -2047,11 +2047,11 @@ const hkUnB64=t=>{t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=
 function hkLinkPack(ver,o){const p=new TextEncoder().encode(JSON.stringify(o)),ck=hkSum(p);return hkB64([ver,ck>>8,ck&255,...hkEnc(p,HK_DICT2)])}
 function hkLinkRead(v){try{const b=hkUnB64(v);if(b[0]!==7&&b[0]!==8)return null;const p=hkDec(b.slice(3),HK_DICT2);if(hkSum(p)!==((b[1]<<8)|b[2]))return null;return{ver:b[0],o:JSON.parse(new TextDecoder().decode(p))}}catch(_){return null}}
 /* 文章の中のリンクからも読む（貼りつけたとき用） */
-function hkLinksIn(t){const out=[];for(const m of String(t||'').matchAll(/[?&#]([jr])=([A-Za-z0-9_-]{6,})/g)){const c=hkLinkRead(m[2]);if(c)out.push(c)}return out}
-function hkLinkParam(){let v=null;try{const q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.replace(/^#/,''));for(const k of['j','r']){v=q.get(k)||h.get(k);if(v){const c=hkLinkRead(v);return c?{k,c}:{k,bad:true}}}}catch(_){}return null}
+function hkLinksIn(t){const out=[],seen=new Set();for(const m of String(t||'').matchAll(/[?&#]([jr])=([A-Za-z0-9_-]{6,})/g)){if(seen.has(m[2]))continue;seen.add(m[2]);const c=hkLinkRead(m[2]);if(c)out.push(c)}return out}
+function hkLinkParam(){let v=null;try{const q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.replace(/^#/,''));let bad=null;for(const k of['j','r'])for(const v of[q.get(k),h.get(k)]){if(!v)continue;const c=hkLinkRead(v);if(c)return{k,c};bad=bad||{k,bad:true}}if(bad)return bad;}catch(_){}return null}
 function hkCleanUrl(){try{history.replaceState(null,'',location.pathname)}catch(_){}}
-const hkInviteUrl=code=>HK_WEB+'g.html?openExternalBrowser=1&j='+code;
-const hkReplyUrl=code=>HK_WEB+'?openExternalBrowser=1&r='+code;
+const hkInviteUrl=code=>HK_WEB+'g.html?j='+code+'&openExternalBrowser=1#j='+code;
+const hkReplyUrl=code=>HK_WEB+'?r='+code+'&openExternalBrowser=1#r='+code;
 
 const HK_APP_URL=HK_WEB+'g.html'; /* 友だち用「立て替え入力」ページ（https://claude.ai/artifact/6VZST4NBDgBpRaZboKkAd1）の短縮URL */ /* 友だち用「立て替え入力」ページ */
 function hkPackObj(ver,o){const plain=new TextEncoder().encode(JSON.stringify(o)),ck=hkSum(plain);return hkToChars([ver,ck>>8,ck&255,...hkEnc(plain,ver>=7?HK_DICT2:HK_DICT)])}
